@@ -3,6 +3,31 @@ import type { CSSProperties, ReactNode } from 'react';
 const PATHS: Record<string, ReactNode> = {
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,
+  question: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.3 9.2a2.8 2.8 0 1 1 4.2 2.4c-.9.6-1.5 1.1-1.5 2.2M12 17.3h.01" />
+    </>
+  ),
+  layers: (
+    <>
+      <path d="m12 3 9 5-9 5-9-5z" />
+      <path d="m3 13 9 5 9-5" />
+    </>
+  ),
+  compare: (
+    <>
+      <path d="M4 8h12M12 4l4 4-4 4" />
+      <path d="M20 16H8M12 12l-4 4 4 4" />
+    </>
+  ),
+  scale: (
+    <>
+      <path d="M12 4v16M7 20h10M5 8h14" />
+      <path d="m5 8-3 6a3.2 3.2 0 0 0 6 0zM19 8l-3 6a3.2 3.2 0 0 0 6 0z" />
+    </>
+  ),
+  bolt: <path d="M13 2 4 14h6l-1 8 9-12h-6z" />,
   book: (
     <>
       <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />

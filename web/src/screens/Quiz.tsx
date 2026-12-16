@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   TOPICS,
   cellLabel,
+  choiceWord,
   correctText,
   generateQuiz,
   moveText,
@@ -35,6 +36,7 @@ export function QuizScreen({ topic, grade, onAnswer, onFinish, onExit }: QuizPro
   const [index, setIndex] = useState(0);
   const [value, setValue] = useState('');
   const [chosen, setChosen] = useState<GridPos | null>(null);
+  const [chosenOption, setChosenOption] = useState<number | null>(null);
   const [result, setResult] = useState<AnswerState | null>(null);
   const [answers, setAnswers] = useState<Attempt[]>([]);
   const [askExit, setAskExit] = useState(false);
@@ -60,7 +62,11 @@ export function QuizScreen({ topic, grade, onAnswer, onFinish, onExit }: QuizPro
       prompt: current.prompt,
       given,
       correctAnswer:
-        current.kind === 'grid' ? cellLabel(current, current.target.x, current.target.y) : String(current.answer),
+        current.kind === 'grid'
+          ? cellLabel(current, current.target.x, current.target.y)
+          : current.kind === 'choice'
+            ? current.options[current.answer]
+            : String(current.answer),
       isCorrect,
       createdAt: Date.now(),
       durationMs: Math.max(0, Date.now() - shownAt.current),
@@ -106,6 +112,13 @@ export function QuizScreen({ topic, grade, onAnswer, onFinish, onExit }: QuizPro
     submit(x === q.target.x && y === q.target.y, label, label);
   }
 
+  function pickOption(index: number) {
+    if (result || q.kind !== 'choice') return;
+    setChosenOption(index);
+    const option = q.options[index];
+    submit(index === q.answer, option, `${option} (${choiceWord(option)})`);
+  }
+
   function next() {
     if (isLast) {
       const list = answersRef.current;
@@ -121,6 +134,7 @@ export function QuizScreen({ topic, grade, onAnswer, onFinish, onExit }: QuizPro
     setIndex((i) => i + 1);
     setValue('');
     setChosen(null);
+    setChosenOption(null);
     setResult(null);
     shownAt.current = Date.now();
   }
@@ -182,6 +196,31 @@ export function QuizScreen({ topic, grade, onAnswer, onFinish, onExit }: QuizPro
             </div>
             <p className="prompt-sub">Отметь клетку, в которой ты окажешься.</p>
             <GridBoard q={q} chosen={chosen} revealed={!!result} onPick={pickCell} />
+          </>
+        ) : q.kind === 'choice' ? (
+          <>
+            <p className="prompt">{q.prompt}</p>
+            <p className="prompt-sub">Поставь знак: больше (&gt;), меньше (&lt;) или равно (=).</p>
+            <div className="choice-row" role="group" aria-label="Варианты ответа">
+              {q.options.map((option, i) => {
+                const classes = ['choice-btn'];
+                if (result && i === q.answer) classes.push('is-correct');
+                if (result && chosenOption === i && i !== q.answer) classes.push('is-wrong');
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    className={classes.join(' ')}
+                    disabled={!!result}
+                    aria-label={`${option} — ${choiceWord(option)}`}
+                    onClick={() => pickOption(i)}
+                  >
+                    <span className="choice-sign">{option}</span>
+                    <span className="choice-word">{choiceWord(option)}</span>
+                  </button>
+                );
+              })}
+            </div>
           </>
         ) : (
           <>

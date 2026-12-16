@@ -89,6 +89,14 @@ async function main() {
     fs.writeFileSync(manifestPath, manifest, 'utf8');
   }
 
+  // Версия Android-приложения
+  const gradlePath = path.join(root, 'web', 'android', 'app', 'build.gradle');
+  if (fs.existsSync(gradlePath)) {
+    let gradle = fs.readFileSync(gradlePath, 'utf8');
+    gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode 2').replace(/versionName\s+"[^"]+"/, 'versionName "1.1.0"');
+    fs.writeFileSync(gradlePath, gradle, 'utf8');
+  }
+
   console.log(`Android подготовлен: иконки, заставка (${splashFiles.length} шт.), манифест, строки.`);
 }
 

@@ -847,6 +847,80 @@ summary:focus-visible {
   text-align: center;
 }
 
+/* Выбор знака */
+
+.choice-row {
+  display: flex;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.choice-btn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 96px;
+  padding: 10px 8px;
+  border: 2px solid #e4defa;
+  border-radius: 20px;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: 0 4px 0 #e6e0f6;
+  transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.choice-btn:hover:not(:disabled) {
+  border-color: #b9acff;
+  background: #f7f5ff;
+}
+
+.choice-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+
+.choice-btn:disabled {
+  cursor: default;
+}
+
+.choice-sign {
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--primary);
+}
+
+.choice-word {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.choice-btn.is-correct {
+  background: var(--green);
+  border-color: #1b8a5b;
+  box-shadow: 0 4px 0 #1b8a5b;
+  animation: popIn 0.3s ease both;
+}
+
+.choice-btn.is-wrong {
+  background: var(--red);
+  border-color: #c1362d;
+  box-shadow: none;
+  animation: shake 0.3s ease both;
+}
+
+.choice-btn.is-correct .choice-sign,
+.choice-btn.is-correct .choice-word,
+.choice-btn.is-wrong .choice-sign,
+.choice-btn.is-wrong .choice-word {
+  color: #fff;
+}
+
 /* Ответ и клавиатура */
 
 .answer-area {
@@ -1252,6 +1326,14 @@ summary:focus-visible {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 14px;
+}
+
+.page-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .sync-panel {
@@ -2097,6 +2179,23 @@ code {
 
   .server-actions .btn {
     flex: 1 1 auto;
+  }
+
+  .choice-row {
+    gap: 8px;
+  }
+
+  .choice-btn {
+    min-height: 86px;
+  }
+
+  .choice-sign {
+    font-size: 32px;
+  }
+
+  .page-actions {
+    width: 100%;
+    justify-content: flex-start;
   }
 }
 

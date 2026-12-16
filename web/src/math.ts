@@ -3,7 +3,12 @@ export type TopicId =
   | 'composition'
   | 'addition'
   | 'subtraction'
+  | 'missing'
+  | 'twoStep'
+  | 'compare'
   | 'word'
+  | 'compareWord'
+  | 'marathon'
   | 'perimeter'
   | 'area'
   | 'review'
@@ -13,7 +18,12 @@ export type IconName =
   | 'puzzle'
   | 'plus'
   | 'minus'
+  | 'question'
+  | 'layers'
+  | 'compare'
   | 'book'
+  | 'scale'
+  | 'bolt'
   | 'ruler'
   | 'square'
   | 'refresh'
@@ -38,7 +48,7 @@ export interface GridPos {
   y: number;
 }
 
-export type MetricKind = 'input' | 'grid';
+export type MetricKind = 'input' | 'choice' | 'grid';
 
 export interface BaseQuestion {
   id: string;
@@ -62,6 +72,11 @@ export interface InputQuestion extends BaseQuestion {
   unit: string;
 }
 
+export interface ChoiceQuestion extends BaseQuestion {
+  kind: 'choice';
+  options: string[];
+}
+
 export interface GridQuestion extends BaseQuestion {
   kind: 'grid';
   cols: number;
@@ -71,7 +86,7 @@ export interface GridQuestion extends BaseQuestion {
   moves: Move[];
 }
 
-export type Question = InputQuestion | GridQuestion;
+export type Question = InputQuestion | ChoiceQuestion | GridQuestion;
 
 export interface Attempt {
   id: string;
@@ -119,12 +134,17 @@ export function pick<T>(rng: Rng, arr: readonly T[]): T {
 
 export const TOPICS: TopicInfo[] = [
   { id: 'composition', title: 'Состав числа', desc: 'Разбираем число на части', color: '#7C5CFC', grade: 1, icon: 'puzzle' },
-  { id: 'addition', title: 'Сумма', desc: 'Складываем числа', color: '#2F9E6E', grade: 1, icon: 'plus' },
-  { id: 'subtraction', title: 'Разность', desc: 'Вычитаем числа', color: '#E4572E', grade: 1, icon: 'minus' },
+  { id: 'addition', title: 'Сумма', desc: 'Складываем числа в пределах 10 и 20', color: '#2F9E6E', grade: 1, icon: 'plus' },
+  { id: 'subtraction', title: 'Разность', desc: 'Вычитаем числа в пределах 10 и 20', color: '#E4572E', grade: 1, icon: 'minus' },
+  { id: 'missing', title: 'Пропущенное число', desc: 'Найди число, которое спряталось', color: '#0EA5E9', grade: 1, icon: 'question' },
+  { id: 'twoStep', title: 'Примеры в два действия', desc: 'Считаем цепочкой: 5 + 3 − 2', color: '#DB2777', grade: 1, icon: 'layers' },
+  { id: 'compare', title: 'Сравнение', desc: 'Поставь знак: больше, меньше или равно', color: '#9333EA', grade: 1, icon: 'compare' },
   { id: 'word', title: 'Простые задачи', desc: 'Задачи про яблоки и конфеты', color: '#2C7BE5', grade: 1, icon: 'book' },
+  { id: 'compareWord', title: 'Задачи на сравнение', desc: 'На сколько больше или меньше?', color: '#0D9488', grade: 1, icon: 'scale' },
+  { id: 'marathon', title: 'Марафон примеров', desc: '30 примеров подряд: сумма, разность, сравнение и не только', color: '#EA580C', grade: 1, icon: 'bolt' },
   { id: 'perimeter', title: 'Периметр', desc: 'Складываем стороны фигуры', color: '#E2A400', grade: 2, icon: 'ruler' },
   { id: 'area', title: 'Площадь', desc: 'Умножаем стороны', color: '#14B8A6', grade: 2, icon: 'square' },
-  { id: 'review', title: 'Повторение 1 класса', desc: 'Состав числа, сумма, разность и задачи', color: '#8B5CF6', grade: 2, icon: 'refresh' },
+  { id: 'review', title: 'Повторение 1 класса', desc: 'Примеры, сравнение, состав числа и задачи', color: '#8B5CF6', grade: 2, icon: 'refresh' },
   { id: 'grid', title: 'Клеточные шаги', desc: 'Следуй по клеткам: вверх, вниз, влево, вправо', color: '#D9468F', grade: 'both', icon: 'path' },
 ];
 
@@ -132,7 +152,12 @@ export const SESSION_SIZE: Record<TopicId, number> = {
   composition: 10,
   addition: 10,
   subtraction: 10,
+  missing: 10,
+  twoStep: 10,
+  compare: 10,
   word: 10,
+  compareWord: 10,
+  marathon: 30,
   perimeter: 8,
   area: 8,
   review: 10,
@@ -385,6 +410,220 @@ function genWord(rng: Rng, grade: Grade): InputQuestion {
   };
 }
 
+// --- Пропущенное число -------------------------------------------------------
+
+function genMissing(rng: Rng, grade: Grade): InputQuestion {
+  const within10 = grade === 1 ? rng() < 0.55 : false;
+  let a = 1;
+  let b = 1;
+  if (within10) {
+    do {
+      a = randInt(rng, 1, 9);
+      b = randInt(rng, 1, 9);
+    } while (a + b < 4 || a + b > 10);
+  } else {
+    do {
+      a = randInt(rng, 2, 9);
+      b = randInt(rng, 2, 9);
+    } while (a + b <= 10 || a + b > 18);
+  }
+  const c = a + b;
+  const form = randInt(rng, 0, 3);
+  let prompt: string;
+  let answer: number;
+  if (form === 0) {
+    prompt = `☐ + ${b} = ${c}`;
+    answer = a;
+  } else if (form === 1) {
+    prompt = `${a} + ☐ = ${c}`;
+    answer = b;
+  } else if (form === 2) {
+    prompt = `☐ − ${b} = ${a}`;
+    answer = c;
+  } else {
+    prompt = `${c} − ☐ = ${a}`;
+    answer = b;
+  }
+  return {
+    id: uid(),
+    topic: 'missing',
+    grade,
+    kind: 'input',
+    unit: '',
+    prompt,
+    answer,
+    explanation: `Проверяем: ${a} + ${b} = ${c}.`,
+  };
+}
+
+// --- Примеры в два действия --------------------------------------------------
+
+function genTwoStep(rng: Rng): InputQuestion {
+  const form = randInt(rng, 0, 3);
+  let prompt: string;
+  let answer: number;
+  let explanation: string;
+
+  if (form === 0) {
+    const a = randInt(rng, 2, 9);
+    const b = randInt(rng, 2, 9);
+    const sum = a + b;
+    const c = randInt(rng, 1, Math.min(9, sum - 2));
+    answer = sum - c;
+    prompt = `${a} + ${b} − ${c} = ☐`;
+    explanation = `Сначала ${a} + ${b} = ${sum}, потом ${sum} − ${c} = ${answer}.`;
+  } else if (form === 1) {
+    const a = randInt(rng, 5, 14);
+    const b = randInt(rng, 2, a - 2);
+    const diff = a - b;
+    const c = randInt(rng, 1, Math.min(9, 20 - diff));
+    answer = diff + c;
+    prompt = `${a} − ${b} + ${c} = ☐`;
+    explanation = `Сначала ${a} − ${b} = ${diff}, потом ${diff} + ${c} = ${answer}.`;
+  } else if (form === 2) {
+    const a = randInt(rng, 1, 5);
+    const b = randInt(rng, 1, 5);
+    const c = randInt(rng, 1, 5);
+    answer = a + b + c;
+    prompt = `${a} + ${b} + ${c} = ☐`;
+    explanation = `Сначала ${a} + ${b} = ${a + b}, потом ${a + b} + ${c} = ${answer}.`;
+  } else {
+    const a = randInt(rng, 7, 18);
+    const b = randInt(rng, 1, Math.min(8, a - 3));
+    const c = randInt(rng, 1, Math.min(7, a - b - 1));
+    answer = a - b - c;
+    prompt = `${a} − ${b} − ${c} = ☐`;
+    explanation = `Сначала ${a} − ${b} = ${a - b}, потом ${a - b} − ${c} = ${answer}.`;
+  }
+  return {
+    id: uid(),
+    topic: 'twoStep',
+    grade: 1,
+    kind: 'input',
+    unit: '',
+    prompt,
+    answer,
+    explanation,
+  };
+}
+
+// --- Сравнение ---------------------------------------------------------------
+
+export const COMPARE_OPTIONS = ['>', '<', '='] as const;
+
+export function choiceWord(option: string): string {
+  if (option === '>') return 'больше';
+  if (option === '<') return 'меньше';
+  if (option === '=') return 'равно';
+  return option;
+}
+
+interface CompareSide {
+  text: string;
+  value: number;
+  calc?: string;
+}
+
+function genCompare(rng: Rng, grade: Grade): ChoiceQuestion {
+  type SideKind = 'number' | 'add' | 'sub';
+  const numberSide = (): CompareSide => {
+    const value = randInt(rng, 1, rng() < 0.6 ? 10 : 20);
+    return { text: String(value), value };
+  };
+  const addSide = (): CompareSide => {
+    const a = randInt(rng, 2, 9);
+    const b = randInt(rng, 2, 9);
+    return { text: `${a} + ${b}`, value: a + b, calc: `${a} + ${b} = ${a + b}` };
+  };
+  const subSide = (): CompareSide => {
+    const a = randInt(rng, 4, 15);
+    const b = randInt(rng, 2, a - 2);
+    return { text: `${a} − ${b}`, value: a - b, calc: `${a} − ${b} = ${a - b}` };
+  };
+  const make = (kind: SideKind): CompareSide =>
+    kind === 'number' ? numberSide() : kind === 'add' ? addSide() : subSide();
+
+  const leftKind: SideKind = pick(rng, ['number', 'add', 'add', 'sub', 'sub'] as const);
+  let rightKind: SideKind = pick(rng, ['number', 'add', 'add', 'sub', 'sub'] as const);
+  if (leftKind === 'number' && rightKind === 'number' && rng() < 0.6) {
+    rightKind = pick(rng, ['add', 'sub'] as const);
+  }
+  const left = make(leftKind);
+  let right = make(rightKind);
+
+  // Примерно в трети заданий подбираем правую часть так, чтобы получилось равенство
+  if (rng() < 0.3 && left.value !== right.value) {
+    if (rightKind === 'number') {
+      right = { text: String(left.value), value: left.value };
+    } else if (rightKind === 'add' && left.value >= 4 && left.value <= 18) {
+      const v = left.value;
+      const a = randInt(rng, Math.max(2, v - 9), Math.min(9, v - 2));
+      right = { text: `${a} + ${v - a}`, value: v, calc: `${a} + ${v - a} = ${v}` };
+    } else if (rightKind === 'sub' && left.value >= 2 && left.value <= 13) {
+      const v = left.value;
+      const b = randInt(rng, 2, Math.min(9, 18 - v));
+      right = { text: `${v + b} − ${b}`, value: v, calc: `${v + b} − ${b} = ${v}` };
+    }
+  }
+
+  const sign = left.value > right.value ? '>' : left.value < right.value ? '<' : '=';
+  const answer = sign === '>' ? 0 : sign === '<' ? 1 : 2;
+  const calcs: string[] = [];
+  if (left.calc) calcs.push(left.calc);
+  if (right.calc) calcs.push(right.calc);
+  const explanation =
+    calcs.length === 0
+      ? `Сравниваем числа: ${left.value} ${sign} ${right.value}.`
+      : `${calcs.join(', ')}. Сравниваем: ${left.value} ${sign} ${right.value}. Значит, ${left.text} ${sign} ${right.text}.`;
+  return {
+    id: uid(),
+    topic: 'compare',
+    grade,
+    kind: 'choice',
+    options: [...COMPARE_OPTIONS],
+    prompt: `${left.text} … ${right.text}`,
+    answer,
+    explanation,
+  };
+}
+
+// --- Задачи на сравнение -----------------------------------------------------
+
+const STORY_ITEM: Item = { one: 'рассказ', few: 'рассказа', many: 'рассказов' };
+const GATHER_KEYS = ['гриб', 'яблоко', 'цветок', 'морковка', 'рыбка', 'конфета', 'наклейка', 'шарик'];
+const GATHER_ITEMS: Item[] = ITEMS.filter((i) => GATHER_KEYS.includes(i.one));
+
+function genCompareWord(rng: Rng, grade: Grade): InputQuestion {
+  const max = grade === 1 && rng() < 0.65 ? 10 : 20;
+  const template = randInt(rng, 0, 4);
+  const item = template === 4 ? pick(rng, GATHER_ITEMS) : pick(rng, ITEMS);
+  const b = randInt(rng, 2, max - 2);
+  const a = randInt(rng, b + 1, max);
+  const answer = a - b;
+  let prompt: string;
+  if (template === 0) {
+    prompt = `У Ани ${a} ${plural(a, item)}, а у Оли — ${b} ${plural(b, item)}. На сколько ${item.many} у Ани больше, чем у Оли?`;
+  } else if (template === 1) {
+    prompt = `У Миши ${a} ${plural(a, item)}, а у Пети — ${b} ${plural(b, item)}. На сколько ${item.many} у Пети меньше, чем у Миши?`;
+  } else if (template === 2) {
+    prompt = `В первом ряду ${a} ${plural(a, item)}, а во втором — ${b} ${plural(b, item)}. На сколько ${item.many} во втором ряду меньше, чем в первом?`;
+  } else if (template === 3) {
+    prompt = `Катя прочитала ${a} ${plural(a, STORY_ITEM)}, а Лена — ${b} ${plural(b, STORY_ITEM)}. На сколько рассказов Лена прочитала меньше, чем Катя?`;
+  } else {
+    prompt = `Маша собрала ${a} ${plural(a, item)}, а Даша — ${b} ${plural(b, item)}. На сколько ${item.many} Даша собрала меньше, чем Маша?`;
+  }
+  return {
+    id: uid(),
+    topic: 'compareWord',
+    grade,
+    kind: 'input',
+    unit: '',
+    prompt,
+    answer,
+    explanation: `Чтобы узнать, на сколько одно число больше или меньше другого, вычитаем: ${a} − ${b} = ${answer}.`,
+  };
+}
+
 // --- Периметр и площадь ------------------------------------------------------
 
 function genPerimeter(rng: Rng): InputQuestion {
@@ -579,8 +818,21 @@ export function generateQuestion(topic: TopicId, grade: Grade, rng: Rng = rand):
       return genAddition(rng, grade);
     case 'subtraction':
       return genSubtraction(rng, grade);
+    case 'missing':
+      return genMissing(rng, grade);
+    case 'twoStep':
+      return genTwoStep(rng);
+    case 'compare':
+      return genCompare(rng, grade);
     case 'word':
       return genWord(rng, grade);
+    case 'compareWord':
+      return genCompareWord(rng, grade);
+    case 'marathon': {
+      const inner = pick(rng, ['addition', 'subtraction', 'missing', 'twoStep', 'composition', 'compare'] as const);
+      const q = generateQuestion(inner, 1, rng);
+      return { ...q, id: uid(), topic: 'marathon', grade: 1 };
+    }
     case 'perimeter':
       return genPerimeter(rng);
     case 'area':
@@ -588,9 +840,18 @@ export function generateQuestion(topic: TopicId, grade: Grade, rng: Rng = rand):
     case 'grid':
       return genGrid(rng, grade);
     case 'review': {
-      const inner = pick(rng, ['composition', 'addition', 'subtraction', 'word'] as const);
+      const inner = pick(rng, [
+        'composition',
+        'addition',
+        'subtraction',
+        'missing',
+        'twoStep',
+        'compare',
+        'word',
+        'compareWord',
+      ] as const);
       const q = generateQuestion(inner, 2, rng);
-      return { ...q, id: uid(), topic: 'review' };
+      return { ...q, id: uid(), topic: 'review', grade: 2 };
     }
   }
 }
@@ -623,6 +884,10 @@ export function sessionSize(topic: TopicId): number {
 
 export function correctText(q: Question): string {
   if (q.kind === 'grid') return cellLabel(q, q.target.x, q.target.y);
+  if (q.kind === 'choice') {
+    const option = q.options[q.answer];
+    return `${option} (${choiceWord(option)})`;
+  }
   return q.unit ? `${q.answer} ${q.unit}` : String(q.answer);
 }
 

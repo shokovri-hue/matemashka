@@ -245,13 +245,13 @@ export default function App() {
         if (error instanceof ApiError && error.status === 401) {
           doLogoutLocal('Сессия истекла. Войди в аккаунт снова.');
         } else {
-          setToast('Не удалось очистить историю: нет связи с сервером.');
+          setToast('Не удалось сбросить результаты: нет связи с сервером.');
         }
         return false;
       }
     }
     persistAttempts(current?.user.id ?? 'guest', []);
-    setToast('История очищена.');
+    setToast('Результаты сброшены.');
     return true;
   }
 

@@ -38,7 +38,7 @@ export function HistoryScreen({
   onHome,
   onStartTopic,
 }: HistoryProps) {
-  const [confirming, setConfirming] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const stats = useMemo(() => {
@@ -54,11 +54,12 @@ export function HistoryScreen({
     return { total, correct, pct, recent, perTopic };
   }, [attempts]);
 
-  async function handleClear() {
+  async function handleReset() {
+    if (busy) return;
     setBusy(true);
-    const ok = await onClear();
+    await onClear();
     setBusy(false);
-    if (ok) setConfirming(false);
+    setConfirmReset(false);
   }
 
   if (attempts.length === 0) {
@@ -100,26 +101,31 @@ export function HistoryScreen({
             {session ? `Аккаунт: ${session.user.email}` : 'Гостевой режим: результаты хранятся на этом устройстве.'}
           </p>
         </div>
-        {session ? (
-          <div className="sync-panel">
-            <SyncBadge state={syncState} />
-            <button
-              type="button"
-              className="btn secondary small"
-              onClick={onSync}
-              disabled={syncState === 'syncing'}
-            >
-              <Icon name="sync" size={16} /> Синхронизировать
+        <div className="page-actions">
+          {session ? (
+            <div className="sync-panel">
+              <SyncBadge state={syncState} />
+              <button
+                type="button"
+                className="btn secondary small"
+                onClick={onSync}
+                disabled={syncState === 'syncing'}
+              >
+                <Icon name="sync" size={16} /> Синхронизировать
+              </button>
+              {lastSync && syncState !== 'offline' && (
+                <span className="sync-time">Сохранено: {formatDate(lastSync)}</span>
+              )}
+            </div>
+          ) : (
+            <button type="button" className="btn primary small" onClick={onLogin}>
+              <Icon name="user" size={16} /> Войти в аккаунт
             </button>
-            {lastSync && syncState !== 'offline' && (
-              <span className="sync-time">Сохранено: {formatDate(lastSync)}</span>
-            )}
-          </div>
-        ) : (
-          <button type="button" className="btn primary small" onClick={onLogin}>
-            <Icon name="user" size={16} /> Войти в аккаунт
+          )}
+          <button type="button" className="btn danger-ghost small" onClick={() => setConfirmReset(true)}>
+            <Icon name="trash" size={16} /> Сбросить результаты
           </button>
-        )}
+        </div>
       </div>
 
       {!session && (
@@ -187,24 +193,7 @@ export function HistoryScreen({
       </section>
 
       <section className="panel">
-        <div className="panel-head">
-          <h2 className="panel-title">Последние ответы</h2>
-          {!confirming ? (
-            <button type="button" className="link-btn link-danger" onClick={() => setConfirming(true)}>
-              <Icon name="trash" size={16} /> Очистить историю
-            </button>
-          ) : (
-            <span className="confirm-inline">
-              Удалить все результаты?
-              <button type="button" className="btn danger small" onClick={handleClear} disabled={busy}>
-                {busy ? 'Удаляем…' : 'Да, удалить'}
-              </button>
-              <button type="button" className="btn ghost small" onClick={() => setConfirming(false)} disabled={busy}>
-                Отмена
-              </button>
-            </span>
-          )}
-        </div>
+        <h2 className="panel-title">Последние ответы</h2>
         <ul className="history-list">
           {stats.recent.map((a) => {
             const info = TOPICS.find((t) => t.id === a.topic);
@@ -238,6 +227,35 @@ export function HistoryScreen({
         </ul>
         {attempts.length > 40 && <p className="panel-note">Показаны 40 последних ответов из {attempts.length}.</p>}
       </section>
+
+      {confirmReset && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="reset-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !busy) setConfirmReset(false);
+          }}
+        >
+          <div className="modal">
+            <h3 id="reset-title">Сбросить все результаты?</h3>
+            <p>
+              {session
+                ? 'Все ответы, статистика и прогресс по темам будут удалены из аккаунта на всех устройствах. Это действие нельзя отменить.'
+                : 'Все ответы, статистика и прогресс по темам будут удалены на этом устройстве. Это действие нельзя отменить.'}
+            </p>
+            <div className="modal-actions">
+              <button type="button" className="btn secondary" onClick={() => setConfirmReset(false)} disabled={busy}>
+                Отмена
+              </button>
+              <button type="button" className="btn danger" onClick={() => void handleReset()} disabled={busy}>
+                {busy ? 'Сбрасываем…' : 'Да, сбросить'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

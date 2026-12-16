@@ -3,15 +3,24 @@ import {
   TOPICS,
   generateQuestion,
   generateQuiz,
+  gradeTopics,
   gradesForTopic,
   mulberry32,
   sessionSize,
+  type ChoiceQuestion,
   type Grade,
   type GridQuestion,
   type InputQuestion,
   type Question,
   type TopicId,
 } from './math';
+
+function evalSimple(expr: string): number {
+  const m = /^(\d+)(?: ([+−]) (\d+))?$/.exec(expr.trim());
+  if (!m) throw new Error(`Не разобрать выражение: ${expr}`);
+  if (!m[2]) return Number(m[1]);
+  return m[2] === '+' ? Number(m[1]) + Number(m[3]) : Number(m[1]) - Number(m[3]);
+}
 
 function solveInputFromPrompt(q: InputQuestion): number | null {
   let m = /^(\d+) \+ ☐ = (\d+)$/.exec(q.prompt);
@@ -22,10 +31,19 @@ function solveInputFromPrompt(q: InputQuestion): number | null {
   if (m) return Number(m[1]) - Number(m[2]);
   m = /^(\d+) = ☐ \+ (\d+)$/.exec(q.prompt);
   if (m) return Number(m[1]) - Number(m[2]);
+  m = /^☐ − (\d+) = (\d+)$/.exec(q.prompt);
+  if (m) return Number(m[1]) + Number(m[2]);
+  m = /^(\d+) − ☐ = (\d+)$/.exec(q.prompt);
+  if (m) return Number(m[1]) - Number(m[2]);
   m = /^(\d+) \+ (\d+) = ☐$/.exec(q.prompt);
   if (m) return Number(m[1]) + Number(m[2]);
   m = /^(\d+) − (\d+) = ☐$/.exec(q.prompt);
   if (m) return Number(m[1]) - Number(m[2]);
+  m = /^(\d+) ([+−]) (\d+) ([+−]) (\d+) = ☐$/.exec(q.prompt);
+  if (m) {
+    const first = m[2] === '+' ? Number(m[1]) + Number(m[3]) : Number(m[1]) - Number(m[3]);
+    return m[4] === '+' ? first + Number(m[5]) : first - Number(m[5]);
+  }
 
   const rect = /со сторонами (\d+) см и (\d+) см/.exec(q.prompt);
   if (rect) {
@@ -57,13 +75,27 @@ function simulateGrid(q: GridQuestion): { x: number; y: number; inside: boolean 
   return { x, y, inside };
 }
 
+function checkCompare(q: ChoiceQuestion) {
+  expect(q.options).toEqual(['>', '<', '=']);
+  const m = /^(.*) … (.*)$/.exec(q.prompt);
+  expect(m, q.prompt).not.toBeNull();
+  const left = evalSimple(m![1]);
+  const right = evalSimple(m![2]);
+  const sign = left > right ? '>' : left < right ? '<' : '=';
+  expect(q.options[q.answer], q.prompt).toBe(sign);
+  expect(q.explanation).toContain(sign);
+}
+
 describe('генератор заданий', () => {
   it('все темы описаны и у каждой есть класс', () => {
-    expect(TOPICS.length).toBe(8);
+    expect(TOPICS.length).toBe(13);
     for (const t of TOPICS) {
-      const grades = gradesForTopic(t.id);
-      expect(grades.length).toBeGreaterThan(0);
+      expect(gradesForTopic(t.id).length).toBeGreaterThan(0);
     }
+    expect(gradeTopics(1)).toEqual(
+      expect.arrayContaining(['composition', 'addition', 'subtraction', 'missing', 'twoStep', 'compare', 'word', 'compareWord', 'marathon', 'grid']),
+    );
+    expect(gradeTopics(2)).toEqual(expect.arrayContaining(['perimeter', 'area', 'review', 'grid']));
   });
 
   for (const topic of TOPICS.map((t) => t.id) as TopicId[]) {
@@ -76,8 +108,10 @@ describe('генератор заданий', () => {
           expect(q.prompt.length).toBeGreaterThan(3);
           expect(q.explanation.length).toBeGreaterThan(3);
           expect(q.prompt.length).toBeLessThanOrEqual(500);
+          expect(q.explanation.length).toBeLessThanOrEqual(500);
 
           if (q.kind === 'grid') {
+            expect(topic).toBe('grid');
             expect(q.cols).toBe(grade === 1 ? 6 : 7);
             expect(q.rows).toBe(q.cols);
             expect(q.moves.length).toBe(grade === 1 ? 3 : 4);
@@ -95,25 +129,42 @@ describe('генератор заданий', () => {
             continue;
           }
 
+          if (q.kind === 'choice') {
+            expect(['compare', 'review', 'marathon']).toContain(topic);
+            checkCompare(q);
+            continue;
+          }
+
+          // Дальше — задания с вводом числа
           expect(Number.isInteger(q.answer)).toBe(true);
           expect(q.answer).toBeGreaterThanOrEqual(1);
+          expect(q.answer).toBeLessThanOrEqual(topic === 'perimeter' ? 90 : topic === 'area' ? 81 : 20);
 
-          if (['composition', 'addition', 'subtraction', 'perimeter', 'area'].includes(topic)) {
-            const solved = solveInputFromPrompt(q);
+          const solved = solveInputFromPrompt(q);
+          if (['composition', 'addition', 'subtraction', 'missing', 'twoStep', 'perimeter', 'area'].includes(topic)) {
+            expect(solved, q.prompt).toBe(q.answer);
+          } else if (solved !== null) {
             expect(solved, q.prompt).toBe(q.answer);
           }
-          if (topic === 'addition' || topic === 'subtraction' || topic === 'composition') {
-            expect(q.answer).toBeLessThanOrEqual(20);
-            expect(q.answer).toBeGreaterThanOrEqual(1);
+
+          if (['composition', 'addition', 'subtraction', 'missing', 'twoStep', 'perimeter', 'area'].includes(topic)) {
+            expect(solved, q.prompt).not.toBeNull();
           }
+
           if (topic === 'review') {
             expect(q.topic).toBe('review');
-            expect(q.answer).toBeLessThanOrEqual(20);
           }
-          if (topic === 'word') {
+          if (topic === 'marathon') {
+            expect(q.topic).toBe('marathon');
+          }
+          if (['word', 'compareWord'].includes(topic) || (topic === 'review' && solved === null)) {
             expect(q.prompt.endsWith('?')).toBe(true);
-            expect(q.answer).toBeLessThanOrEqual(20);
             expect(q.explanation).toContain(`= ${q.answer}`);
+            expect(q.answer).toBeLessThanOrEqual(20);
+            expect(q.unit).toBe('');
+          }
+          if (topic === 'compareWord') {
+            expect(q.prompt).toContain('На сколько');
           }
           if (topic === 'perimeter') {
             expect(q.unit).toBe('см');
@@ -124,7 +175,7 @@ describe('генератор заданий', () => {
             expect(q.figure).toBeDefined();
             expect(q.answer).toBeLessThanOrEqual(81);
           }
-          if (['composition', 'addition', 'subtraction', 'word', 'review'].includes(topic)) {
+          if (['composition', 'addition', 'subtraction', 'missing', 'twoStep', 'word', 'compareWord', 'review', 'marathon'].includes(topic)) {
             expect(q.unit).toBe('');
           }
         }
@@ -139,9 +190,40 @@ describe('генератор заданий', () => {
       const count = sessionSize(topic);
       const quiz = generateQuiz(topic, grade, count, rng);
       expect(quiz.length).toBe(count);
-      const keys = new Set(quiz.map((q) => (q.kind === 'grid' ? `${q.prompt}|${q.target.x},${q.target.y}` : `${q.prompt}|${q.answer}`)));
+      const keys = new Set(
+        quiz.map((q) =>
+          q.kind === 'grid' ? `${q.prompt}|${q.target.x},${q.target.y}` : `${q.prompt}|${q.answer}`,
+        ),
+      );
       expect(keys.size).toBe(count);
     }
+  });
+
+  it('марафон для 1 класса — 30 примеров, среди них есть и ввод, и сравнение', () => {
+    expect(sessionSize('marathon')).toBe(30);
+    const quiz = generateQuiz('marathon', 1, 30, mulberry32(2024));
+    expect(quiz.length).toBe(30);
+    const kinds = new Set(quiz.map((q) => q.kind));
+    expect(kinds.has('input')).toBe(true);
+    expect(kinds.has('choice')).toBe(true);
+    for (const q of quiz) {
+      expect(q.topic).toBe('marathon');
+      expect(q.grade).toBe(1);
+    }
+  });
+
+  it('сравнение: встречаются все три знака', () => {
+    const rng = mulberry32(55);
+    const signs = new Set<string>();
+    for (let i = 0; i < 300; i += 1) {
+      const q = generateQuestion('compare', 1, rng);
+      expect(q.kind).toBe('choice');
+      if (q.kind === 'choice') {
+        checkCompare(q);
+        signs.add(q.options[q.answer]);
+      }
+    }
+    expect([...signs].sort()).toEqual(['<', '=', '>']);
   });
 
   it('тексты задач бывают разными (не одна и та же формулировка)', () => {
