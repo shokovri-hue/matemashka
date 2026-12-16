@@ -15,9 +15,10 @@
 Контрольные суммы SHA-256 (версия 1.2.0):
 
 ```
-Matemashka-1.2.0-setup.exe             <подставить SHA-256 из релиза или вывода Get-FileHash>
-Matemashka-1.2.0-portable.exe          <подставить SHA-256 из релиза или вывода Get-FileHash>
-Matemashka-1.2.0-windows-portable.zip  <подставить SHA-256 из релиза или вывода Get-FileHash>
+Matemashka-1.2.0-setup.exe             b1a6dfe15c957101f80dbcdad78d50d76ad781861dfd48373ff816906cf08739
+Matemashka-1.2.0-portable.exe          c09d27f008eab471f9dfd87a2ee8c952d302c800d36cb50fc771b0cccaf6f840
+Matemashka-1.2.0-windows-portable.zip  7e6523d7f6f6ca147fd220b79099ce8dfe8ed137926f3334eef3a5b1234f2ab6
+Matemashka-android.apk                 11e0842d18cac967b8f0bc4a6ca8b0316c0cc5ea990ece155467395fd3d9d9f0
 ```
 
 ## Текст обращения (русский)
