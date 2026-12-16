@@ -1,0 +1,19 @@
+{
+  "name": "matemashka-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "API аккаунтов и синхронизации результатов для приложения «Матемашка»",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "dev": "node --env-file-if-exists=.env --watch src/index.js",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "nodemailer": "^10.6.7"
+  }
+}

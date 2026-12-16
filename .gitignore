@@ -1,0 +1,23 @@
+# Зависимости
+node_modules/
+
+# Сборки
+dist/
+web/dist/
+electron/dist/
+
+# Генерируемый Android-проект (создаётся командой npx cap add android)
+web/android/
+
+# Локальные данные и секреты
+server/data/
+server/.env
+*.db
+*.db-wal
+*.db-shm
+
+# Служебное
+*.log
+.DS_Store
+Thumbs.db
+.multitool/

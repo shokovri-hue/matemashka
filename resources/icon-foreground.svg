@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <g transform="translate(256 256) scale(0.62) translate(-256 -256)">
+    <text x="214" y="372" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-weight="800" font-size="310" fill="#ffffff">7</text>
+    <circle cx="392" cy="132" r="86" fill="#FFC53D"/>
+    <path d="M392 88v88M348 132h88" stroke="#4A3400" stroke-width="27" stroke-linecap="round"/>
+  </g>
+</svg>

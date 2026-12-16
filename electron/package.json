@@ -1,0 +1,66 @@
+{
+  "name": "matemashka-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Матемашка — математика для 1–2 класса (Windows)",
+  "author": "Matemashka",
+  "license": "MIT",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "icons": "node scripts/make-icons.cjs",
+    "dist": "electron-builder --win --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "sharp": "^0.35.6"
+  },
+  "build": {
+    "appId": "ru.matemashka.desktop",
+    "productName": "Матемашка",
+    "copyright": "Матемашка",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../web/dist",
+        "to": "web"
+      }
+    ],
+    "asar": true,
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Матемашка",
+      "artifactName": "Matemashka-${version}-setup.${ext}",
+      "installerLanguages": ["ru_RU"],
+      "language": "1049"
+    },
+    "portable": {
+      "artifactName": "Matemashka-${version}-portable.${ext}"
+    }
+  }
+}
