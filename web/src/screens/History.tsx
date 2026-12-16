@@ -1,5 +1,5 @@
 import { useMemo, useState, type CSSProperties } from 'react';
-import type { Session } from '../api';
+import { maskEmail, type Session } from '../api';
 import { TOPICS, type Attempt, type TopicId } from '../math';
 import type { SyncState } from '../uiTypes';
 import { Icon, SyncBadge } from '../icons';
@@ -98,7 +98,9 @@ export function HistoryScreen({
         <div>
           <h1 className="page-title">Мои результаты</h1>
           <p className="page-sub">
-            {session ? `Аккаунт: ${session.user.email}` : 'Гостевой режим: результаты хранятся на этом устройстве.'}
+            {session
+              ? `Аккаунт: ${maskEmail(session.user.email) || 'подключён'}`
+              : 'Гостевой режим: результаты хранятся на этом устройстве.'}
           </p>
         </div>
         <div className="page-actions">

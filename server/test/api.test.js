@@ -120,7 +120,7 @@ test('пароль: установка, вход с другого устрой�
     const short = await api('PUT', '/api/account/password', { newPassword: '123' }, token);
     assert.equal(short.status, 400);
 
-    const set = await api('PUT', '/api/account/password', { newPassword: 'secret1' }, token);
+    const set = await api('PUT', '/api/account/password', { newPassword: 'secret12' }, token);
     assert.equal(set.status, 200);
     assert.equal(set.data.user.hasPassword, true);
 
@@ -129,7 +129,7 @@ test('пароль: установка, вход с другого устрой�
 
     const second = await api('POST', '/api/auth/login-password', {
       email,
-      password: 'secret1',
+      password: 'secret12',
       device: 'Android',
     });
     assert.equal(second.status, 200);
@@ -139,26 +139,46 @@ test('пароль: установка, вход с другого устрой�
     const changeDenied = await api(
       'PUT',
       '/api/account/password',
-      { currentPassword: 'bad', newPassword: 'secret2' },
+      { currentPassword: 'bad', newPassword: 'secret34' },
       second.data.token,
     );
     assert.equal(changeDenied.status, 403);
 
+    const short7 = await api(
+      'PUT',
+      '/api/account/password',
+      { currentPassword: 'secret12', newPassword: '1234567' },
+      second.data.token,
+    );
+    assert.equal(short7.status, 400);
+
     const change = await api(
       'PUT',
       '/api/account/password',
-      { currentPassword: 'secret1', newPassword: 'secret2' },
+      { currentPassword: 'secret12', newPassword: 'secret34' },
       second.data.token,
     );
     assert.equal(change.status, 200);
 
-    const relogin = await api('POST', '/api/auth/login-password', { email, password: 'secret2' });
+    const firstAfterChange = await api('GET', '/api/me', undefined, token);
+    assert.equal(firstAfterChange.status, 401);
+    const secondStill = await api('GET', '/api/me', undefined, second.data.token);
+    assert.equal(secondStill.status, 200);
+
+    const relogin = await api('POST', '/api/auth/login-password', { email, password: 'secret34' });
     assert.equal(relogin.status, 200);
 
-    const logout = await api('POST', '/api/auth/logout', {}, token);
+    const logout = await api('POST', '/api/auth/logout', {}, second.data.token);
     assert.equal(logout.status, 200);
-    const afterLogout = await api('GET', '/api/me', undefined, token);
+    const afterLogout = await api('GET', '/api/me', undefined, second.data.token);
     assert.equal(afterLogout.status, 401);
+    const thirdStill = await api('GET', '/api/me', undefined, relogin.data.token);
+    assert.equal(thirdStill.status, 200);
+
+    const logoutAll = await api('POST', '/api/auth/logout-all', {}, relogin.data.token);
+    assert.equal(logoutAll.status, 200);
+    const afterLogoutAll = await api('GET', '/api/me', undefined, relogin.data.token);
+    assert.equal(afterLogoutAll.status, 401);
   } finally {
     await close();
   }

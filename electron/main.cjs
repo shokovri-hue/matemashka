@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, shell } = require('electron');
+const { app, BrowserWindow, Menu, shell, session } = require('electron');
 const path = require('node:path');
 
 const devUrl = process.env.ELECTRON_START_URL || '';
@@ -19,6 +19,9 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: true,
       spellcheck: false,
+      webviewTag: false,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
     },
   });
 
@@ -105,7 +108,24 @@ if (!gotLock) {
     }
   });
 
+  app.on('web-contents-created', (_event, contents) => {
+    contents.on('will-attach-webview', (event) => {
+      event.preventDefault();
+    });
+    contents.on('will-navigate', (event, targetUrl) => {
+      const allowed = devUrl ? targetUrl.startsWith(devUrl) : targetUrl.startsWith('file://');
+      if (!allowed) {
+        event.preventDefault();
+        if (/^https?:\/\//i.test(targetUrl)) void shell.openExternal(targetUrl);
+      }
+    });
+  });
+
   app.whenReady().then(() => {
+    session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
+      callback(false);
+    });
+    session.defaultSession.setPermissionCheckHandler(() => false);
     buildMenu();
     createWindow();
     app.on('activate', () => {

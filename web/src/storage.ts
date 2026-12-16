@@ -46,7 +46,6 @@ export const STORAGE_KEYS = {
   serverUrl: 'serverUrl',
   session: 'session',
   guestGrade: 'guestGrade',
-  lastEmail: 'lastEmail',
   lastSync: 'lastSync',
   attempts: (owner: string) => `attempts.${owner}`,
 };

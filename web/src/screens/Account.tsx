@@ -13,6 +13,7 @@ interface AccountProps {
   attemptsCount: number;
   onLoginClick: () => void;
   onLogout: () => void;
+  onLogoutAll: () => void;
   onProfileUpdated: (user: User) => void;
   onSync: () => void;
 }
@@ -78,6 +79,7 @@ function UserAccount({
   lastSync,
   attemptsCount,
   onLogout,
+  onLogoutAll,
   onProfileUpdated,
   onSync,
 }: Omit<AccountProps, 'session' | 'onLoginClick'> & { session: Session }) {
@@ -94,8 +96,9 @@ function UserAccount({
   const [pwdBusy, setPwdBusy] = useState(false);
 
   const [askLogout, setAskLogout] = useState(false);
+  const [askLogoutAll, setAskLogoutAll] = useState(false);
 
-  const initial = (user.name.trim() || user.email).slice(0, 1).toUpperCase();
+  const initial = (user.name.trim() || user.email || '?').slice(0, 1).toUpperCase();
 
   async function saveProfile(event: FormEvent) {
     event.preventDefault();
@@ -122,8 +125,8 @@ function UserAccount({
       setPwdMsg({ ok: false, text: 'Введи текущий пароль.' });
       return;
     }
-    if (newPwd.length < 6) {
-      setPwdMsg({ ok: false, text: 'Новый пароль должен быть не короче 6 символов.' });
+    if (newPwd.length < 8) {
+      setPwdMsg({ ok: false, text: 'Новый пароль должен быть не короче 8 символов.' });
       return;
     }
     if (newPwd !== repeatPwd) {
@@ -165,7 +168,7 @@ function UserAccount({
         </div>
         <div className="account-hero-text">
           <h2>{user.name || 'Без имени'}</h2>
-          <p>{user.email}</p>
+          <p>{api.maskEmail(user.email) || 'Почта подтверждена'}</p>
         </div>
         <SyncBadge state={syncState} />
       </section>
@@ -222,8 +225,9 @@ function UserAccount({
           <h2 className="panel-title">{user.hasPassword ? 'Изменить пароль' : 'Придумать пароль'}</h2>
           <p className="panel-note">
             {user.hasPassword
-              ? 'Пароль нужен, чтобы входить на новом устройстве без кода из письма.'
-              : 'Пока ты входишь только по коду из письма. Придумай пароль — и сможешь входить по почте и паролю.'}
+              ? 'Пароль нужен, чтобы входить на новом устройстве без кода из письма. При смене пароля остальные устройства выйдут из аккаунта.'
+              : 'Пока ты входишь только по коду из письма. Придумай пароль — и сможешь входить по почте и паролю.'}{' '}
+            Пароль хранится только в виде необратимого хеша на сервере и не сохраняется на устройстве.
           </p>
           <form className="stack-form" onSubmit={savePassword}>
             {user.hasPassword && (
@@ -231,7 +235,7 @@ function UserAccount({
                 <span>Текущий пароль</span>
                 <input
                   type="password"
-                  autoComplete="current-password"
+                  autoComplete="off"
                   value={currentPwd}
                   onChange={(e) => setCurrentPwd(e.target.value)}
                 />
@@ -241,8 +245,8 @@ function UserAccount({
               <span>Новый пароль</span>
               <input
                 type="password"
-                autoComplete="new-password"
-                placeholder="Не короче 6 символов"
+                autoComplete="off"
+                placeholder="Не короче 8 символов"
                 value={newPwd}
                 onChange={(e) => setNewPwd(e.target.value)}
               />
@@ -251,7 +255,7 @@ function UserAccount({
               <span>Повтори новый пароль</span>
               <input
                 type="password"
-                autoComplete="new-password"
+                autoComplete="off"
                 value={repeatPwd}
                 onChange={(e) => setRepeatPwd(e.target.value)}
               />
@@ -292,8 +296,29 @@ function UserAccount({
           </button>
           <p className="panel-note">
             Войди с тем же email на другом устройстве (Android или Windows) — результаты подтянутся из аккаунта
-            автоматически.
+            автоматически. Почта не сохраняется на устройстве.
           </p>
+          <p className="panel-note">
+            Если входил в аккаунт на чужом устройстве или думаешь, что пароль мог узнать кто-то ещё, выйди на всех
+            устройствах и смени пароль.
+          </p>
+          {!askLogoutAll ? (
+            <button type="button" className="btn danger-ghost" onClick={() => setAskLogoutAll(true)}>
+              <Icon name="logout" size={18} /> Выйти на всех устройствах
+            </button>
+          ) : (
+            <div className="confirm-box">
+              <p>Выйти из аккаунта на всех устройствах, включая это? Понадобится войти заново.</p>
+              <div className="confirm-actions">
+                <button type="button" className="btn danger small" onClick={onLogoutAll}>
+                  Да, выйти везде
+                </button>
+                <button type="button" className="btn ghost small" onClick={() => setAskLogoutAll(false)}>
+                  Отмена
+                </button>
+              </div>
+            </div>
+          )}
         </section>
 
         <section className="panel">

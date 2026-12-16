@@ -7,7 +7,8 @@ const scrypt = promisify(crypto.scrypt);
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const CODE_TTL_MS = 10 * 60 * 1000;
 const MAX_CODE_ATTEMPTS = 5;
-const SESSION_TTL_MS = 180 * 24 * 60 * 60 * 1000;
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const MIN_PASSWORD_LENGTH = 8;
 
 export function normalizeEmail(value) {
   return String(value ?? '').trim().toLowerCase();
@@ -74,12 +75,16 @@ export function createApp({ db, mailer, config = {} }) {
   const sessionTtlMs = config.sessionTtlMs ?? SESSION_TTL_MS;
 
   app.disable('x-powered-by');
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '1mb' }));
 
   app.use((req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('X-Frame-Options', 'DENY');
     if (req.method === 'OPTIONS') {
       res.status(204).end();
       return;
@@ -131,6 +136,8 @@ export function createApp({ db, mailer, config = {} }) {
     ),
     touchSession: db.prepare('UPDATE sessions SET last_used_at = ? WHERE token_hash = ?'),
     deleteSession: db.prepare('DELETE FROM sessions WHERE token_hash = ?'),
+    deleteOtherSessions: db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?'),
+    deleteAllSessions: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
     insertAttempt: db.prepare(
       `INSERT OR IGNORE INTO attempts
         (id, user_id, topic, grade, prompt, given, correct_answer, is_correct, created_at, duration_ms)
@@ -308,8 +315,8 @@ export function createApp({ db, mailer, config = {} }) {
   app.put('/api/account/password', auth, async (req, res) => {
     const currentPassword = String(req.body?.currentPassword ?? '');
     const newPassword = String(req.body?.newPassword ?? '');
-    if (newPassword.length < 6) {
-      res.status(400).json({ error: 'Новый пароль должен быть не короче 6 символов.' });
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      res.status(400).json({ error: `Новый пароль должен быть не короче ${MIN_PASSWORD_LENGTH} символов.` });
       return;
     }
     if (newPassword.length > 128) {
@@ -326,11 +333,17 @@ export function createApp({ db, mailer, config = {} }) {
     const salt = crypto.randomBytes(16).toString('hex');
     const digest = await hashPassword(newPassword, salt);
     stmt.setPassword.run(digest, salt, req.user.id);
+    stmt.deleteOtherSessions.run(req.user.id, req.tokenHash);
     res.json({ ok: true, user: publicUser(stmt.findUserById.get(req.user.id)) });
   });
 
   app.post('/api/auth/logout', auth, (req, res) => {
     stmt.deleteSession.run(req.tokenHash);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/auth/logout-all', auth, (req, res) => {
+    stmt.deleteAllSessions.run(req.user.id);
     res.json({ ok: true });
   });
 

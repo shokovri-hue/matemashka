@@ -1780,6 +1780,25 @@ summary:focus-visible {
   line-height: 1.5;
 }
 
+.security-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #dcd9ff;
+  border-radius: 14px;
+  background: #eef0ff;
+  color: #2f2a6b;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.security-note svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--primary);
+}
+
 .auth-row {
   display: flex;
   justify-content: space-between;

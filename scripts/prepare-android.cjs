@@ -82,18 +82,20 @@ async function main() {
     fs.writeFileSync(file, composed);
   }
 
-  // Разрешаем обращение к локальному серверу по http (например, http://192.168.1.10:8787)
+  // Запрещаем незашифрованный HTTP на Android: вход и синхронизация только по HTTPS
   let manifest = fs.readFileSync(manifestPath, 'utf8');
-  if (!manifest.includes('usesCleartextTraffic')) {
-    manifest = manifest.replace('<application', '<application\n        android:usesCleartextTraffic="true"');
-    fs.writeFileSync(manifestPath, manifest, 'utf8');
+  if (manifest.includes('usesCleartextTraffic')) {
+    manifest = manifest.replace(/android:usesCleartextTraffic="[^"]*"/, 'android:usesCleartextTraffic="false"');
+  } else {
+    manifest = manifest.replace('<application', '<application\n        android:usesCleartextTraffic="false"');
   }
+  fs.writeFileSync(manifestPath, manifest, 'utf8');
 
   // Версия Android-приложения
   const gradlePath = path.join(root, 'web', 'android', 'app', 'build.gradle');
   if (fs.existsSync(gradlePath)) {
     let gradle = fs.readFileSync(gradlePath, 'utf8');
-    gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode 2').replace(/versionName\s+"[^"]+"/, 'versionName "1.1.0"');
+    gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode 3').replace(/versionName\s+"[^"]+"/, 'versionName "1.2.0"');
     fs.writeFileSync(gradlePath, gradle, 'utf8');
   }
 

@@ -2,7 +2,7 @@ import type { Attempt, Grade } from './math';
 
 export interface User {
   id: string;
-  email: string;
+  email?: string;
   name: string;
   grade: Grade;
   hasPassword: boolean;
@@ -26,11 +26,61 @@ export class ApiError extends Error {
 const ENV_URL = (import.meta.env.VITE_API_URL as string | undefined)?.trim();
 export const DEFAULT_SERVER_URL = ENV_URL || 'http://localhost:8787';
 
+function isLoopbackHost(host: string): boolean {
+  const h = host.toLowerCase();
+  return h === 'localhost' || h === '127.0.0.1' || h === '::1' || h === '[::1]';
+}
+
 export function normalizeServerUrl(raw: string): string {
   let value = raw.trim();
   if (!value) return DEFAULT_SERVER_URL;
-  if (!/^https?:\/\//i.test(value)) value = `http://${value}`;
+  if (!/^https?:\/\//i.test(value)) {
+    const host = value
+      .split('/')[0]
+      .replace(/^\[([^\]]+)\](?::\d+)?$/, '$1')
+      .split(':')[0]
+      .toLowerCase();
+    value = `${isLoopbackHost(host) ? 'http' : 'https'}://${value}`;
+  }
   return value.replace(/\/+$/, '');
+}
+
+export function validateServerUrl(raw: string): { url: string; error?: string } {
+  const url = normalizeServerUrl(raw);
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' && !isLoopbackHost(parsed.hostname)) {
+      return {
+        url,
+        error: 'Небезопасное соединение: адрес сервера должен начинаться с https:// (http разрешён только для localhost).',
+      };
+    }
+    return { url };
+  } catch {
+    return { url, error: 'Некорректный адрес сервера.' };
+  }
+}
+
+export function safeServerUrl(raw: string | null | undefined): string {
+  if (!raw) return DEFAULT_SERVER_URL;
+  const checked = validateServerUrl(raw);
+  if (!checked.error) return checked.url;
+  const fallback = validateServerUrl(DEFAULT_SERVER_URL);
+  return fallback.error ? 'http://localhost:8787' : fallback.url;
+}
+
+export function maskEmail(email?: string): string {
+  if (!email) return '';
+  const [local, domain] = email.split('@');
+  if (!domain) return '***';
+  const visible = local.slice(0, Math.min(2, local.length));
+  return `${visible}***@${domain}`;
+}
+
+export function toStoredSession(session: Session): Session {
+  const user: User = { ...session.user };
+  delete user.email;
+  return { token: session.token, user };
 }
 
 interface RequestOptions {
@@ -132,6 +182,10 @@ export function setPassword(
 
 export function logout(serverUrl: string, token: string) {
   return request<{ ok: true }>(serverUrl, '/api/auth/logout', { method: 'POST', body: {}, token });
+}
+
+export function logoutAll(serverUrl: string, token: string) {
+  return request<{ ok: true }>(serverUrl, '/api/auth/logout-all', { method: 'POST', body: {}, token });
 }
 
 export function syncResults(serverUrl: string, token: string, attempts: Attempt[]) {

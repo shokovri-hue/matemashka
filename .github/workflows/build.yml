@@ -116,19 +116,31 @@ jobs:
           npm install --no-audit --no-fund
           node node_modules/electron/install.js
 
-      - name: Собрать установщик и портативный exe
+      - name: Собрать установщик, портативный exe и zip
         working-directory: electron
         env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          WINDOWS_CSC_LINK: ${{ secrets.WINDOWS_CSC_LINK }}
+          WINDOWS_CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CSC_KEY_PASSWORD }}
         run: npm run dist
 
-      - name: Загрузить exe как артефакты
+      - name: Собрать zip-версию без самораспаковки
+        working-directory: electron
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $zip = "dist/Matemashka-$version-windows-portable.zip"
+          if (Test-Path $zip) { Remove-Item $zip -Force }
+          Compress-Archive -Path "dist/win-unpacked/*" -DestinationPath $zip -CompressionLevel Optimal
+          Get-Item $zip | Select-Object Name, Length
+
+      - name: Загрузить exe и zip как артефакты
         uses: actions/upload-artifact@v4
         with:
           name: Matemashka-windows-exe
           path: |
             electron/dist/Matemashka-*-setup.exe
             electron/dist/Matemashka-*-portable.exe
+            electron/dist/Matemashka-*-windows-portable.zip
           if-no-files-found: error
 
   release:
@@ -148,6 +160,7 @@ jobs:
           mkdir -p release
           cp artifacts/Matemashka-android-apk/app-debug.apk release/Matemashka-android.apk
           cp artifacts/Matemashka-windows-exe/*.exe release/
+          cp artifacts/Matemashka-windows-exe/*.zip release/
 
       - name: Опубликовать релиз
         uses: softprops/action-gh-release@v2

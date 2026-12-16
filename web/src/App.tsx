@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import * as api from './api';
-import { ApiError, type Session, type User } from './api';
+import { ApiError, safeServerUrl, toStoredSession, type Session, type User } from './api';
 import {
   TOPICS,
   type Attempt,
@@ -43,7 +43,7 @@ function storedNumber(key: string): number | null {
 export default function App() {
   const [session, setSession] = useState<Session | null>(() => loadJson<Session | null>(STORAGE_KEYS.session, null));
   const [serverUrl, setServerUrl] = useState<string>(() =>
-    api.normalizeServerUrl(loadString(STORAGE_KEYS.serverUrl) ?? api.DEFAULT_SERVER_URL),
+    safeServerUrl(loadString(STORAGE_KEYS.serverUrl) ?? api.DEFAULT_SERVER_URL),
   );
   const [grade, setGrade] = useState<Grade>(() => initialGrade(loadJson<Session | null>(STORAGE_KEYS.session, null)));
   const [attempts, setAttempts] = useState<Attempt[]>(() => {
@@ -71,10 +71,35 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  useEffect(() => {
+    removeKey('lastEmail');
+    const storedUrl = loadString(STORAGE_KEYS.serverUrl);
+    if (storedUrl !== null && safeServerUrl(storedUrl) !== storedUrl) {
+      saveString(STORAGE_KEYS.serverUrl, serverUrlRef.current);
+    }
+    const current = sessionRef.current;
+    if (!current) return;
+    saveJson(STORAGE_KEYS.session, toStoredSession(current));
+    void api
+      .getMe(serverUrlRef.current, current.token)
+      .then((res) => {
+        const active = sessionRef.current;
+        if (active && active.token === current.token && res.user.id === active.user.id) {
+          const merged: Session = { ...active, user: { ...res.user } };
+          sessionRef.current = merged;
+          setSession(merged);
+          saveJson(STORAGE_KEYS.session, toStoredSession(merged));
+        }
+      })
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function doLogoutLocal(message?: string) {
     const previous = sessionRef.current;
     sessionRef.current = null;
     removeKey(STORAGE_KEYS.session);
+    removeKey('lastEmail');
     setSession(null);
     const guestList = loadJson<Attempt[]>(STORAGE_KEYS.attempts('guest'), []);
     attemptsRef.current = guestList;
@@ -175,7 +200,7 @@ export default function App() {
   }
 
   function handleLogin(token: string, rawUser: User) {
-    const user: User = { ...rawUser, email: rawUser.email.toLowerCase() };
+    const user: User = { ...rawUser, email: rawUser.email?.toLowerCase() };
     const guestList = loadJson<Attempt[]>(STORAGE_KEYS.attempts('guest'), []);
     const ownList = loadJson<Attempt[]>(STORAGE_KEYS.attempts(user.id), []);
     const byId = new Map<string, Attempt>();
@@ -186,13 +211,12 @@ export default function App() {
     const combined = [...byId.values()].sort((a, b) => a.createdAt - b.createdAt);
     if (guestList.length) saveJson(STORAGE_KEYS.attempts('guest'), []);
     saveJson(STORAGE_KEYS.attempts(user.id), combined);
-    saveString(STORAGE_KEYS.lastEmail, user.email);
 
     const next: Session = { token, user };
     sessionRef.current = next;
     attemptsRef.current = combined;
     setSession(next);
-    saveJson(STORAGE_KEYS.session, next);
+    saveJson(STORAGE_KEYS.session, toStoredSession(next));
     setAttempts(combined);
     setGrade(user.grade);
     setSyncState('idle');
@@ -204,13 +228,27 @@ export default function App() {
     doLogoutLocal('Ты вышел из аккаунта. Результаты остались в аккаунте.');
   }
 
+  async function handleLogoutAll() {
+    const current = sessionRef.current;
+    if (!current) return;
+    try {
+      await api.logoutAll(serverUrlRef.current, current.token);
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 401)) {
+        setToast('Не удалось выйти на всех устройствах: нет связи с сервером.');
+        return;
+      }
+    }
+    doLogoutLocal('Ты вышел из аккаунта на всех устройствах.');
+  }
+
   function handleProfileUpdated(user: User) {
     const current = sessionRef.current;
     if (!current) return;
-    const next: Session = { ...current, user };
+    const next: Session = { ...current, user: { ...user, email: user.email ?? current.user.email } };
     sessionRef.current = next;
     setSession(next);
-    saveJson(STORAGE_KEYS.session, next);
+    saveJson(STORAGE_KEYS.session, toStoredSession(next));
     if (user.grade !== grade) setGrade(user.grade);
   }
 
@@ -221,7 +259,7 @@ export default function App() {
       const next: Session = { ...current, user: { ...current.user, grade: nextGrade } };
       sessionRef.current = next;
       setSession(next);
-      saveJson(STORAGE_KEYS.session, next);
+      saveJson(STORAGE_KEYS.session, toStoredSession(next));
       void api.updateProfile(serverUrlRef.current, current.token, { grade: nextGrade }).catch(() => undefined);
     } else {
       saveString(STORAGE_KEYS.guestGrade, String(nextGrade));
@@ -229,9 +267,10 @@ export default function App() {
   }
 
   function changeServerUrl(url: string) {
-    setServerUrl(url);
-    serverUrlRef.current = url;
-    saveString(STORAGE_KEYS.serverUrl, url);
+    const safe = safeServerUrl(url);
+    setServerUrl(safe);
+    serverUrlRef.current = safe;
+    saveString(STORAGE_KEYS.serverUrl, safe);
     setSyncState('idle');
     setToast('Адрес сервера сохранён.');
   }
@@ -305,6 +344,7 @@ export default function App() {
           attemptsCount={attempts.length}
           onLoginClick={() => setScreen({ name: 'auth' })}
           onLogout={handleLogout}
+          onLogoutAll={() => void handleLogoutAll()}
           onProfileUpdated={handleProfileUpdated}
           onSync={() => void syncNow()}
         />
@@ -388,7 +428,13 @@ export default function App() {
       <footer className="footer">
         <div className="container footer-inner">
           <span>Матемашка — математика для 1–2 класса</span>
-          <span>{session ? `Аккаунт: ${session.user.email}` : 'Гостевой режим'}</span>
+          <span>
+            {session
+              ? session.user.name.trim()
+                ? `Аккаунт: ${session.user.name.trim()}`
+                : 'Аккаунт подключён'
+              : 'Гостевой режим'}
+          </span>
         </div>
       </footer>
 

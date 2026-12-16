@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from 'react';
 import * as api from '../api';
 import type { User } from '../api';
 import type { Grade } from '../math';
-import { loadString, saveString, STORAGE_KEYS } from '../storage';
 import { Icon } from '../icons';
 
 interface AuthProps {
@@ -22,7 +21,7 @@ function errorText(error: unknown): string {
 export function AuthScreen({ serverUrl, onServerUrlChange, onLogin, onBack }: AuthProps) {
   const [mode, setMode] = useState<Mode>('code');
   const [step, setStep] = useState<Step>('email');
-  const [email, setEmail] = useState(() => loadString(STORAGE_KEYS.lastEmail) ?? '');
+  const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [pending, setPending] = useState<{ token: string; user: User } | null>(null);
@@ -60,7 +59,6 @@ export function AuthScreen({ serverUrl, onServerUrlChange, onLogin, onBack }: Au
       const cleanEmail = email.trim().toLowerCase();
       const res = await api.requestCode(serverUrl, cleanEmail);
       setEmail(cleanEmail);
-      saveString(STORAGE_KEYS.lastEmail, cleanEmail);
       setDevCode(res.devCode ?? '');
       setCode('');
       setStep('code');
@@ -105,8 +103,10 @@ export function AuthScreen({ serverUrl, onServerUrlChange, onLogin, onBack }: Au
     setError('');
     try {
       const res = await api.loginPassword(serverUrl, email.trim().toLowerCase(), password);
+      setPassword('');
       onLogin(res.token, res.user);
     } catch (e) {
+      setPassword('');
       setError(errorText(e));
     } finally {
       setBusy(false);
@@ -138,19 +138,27 @@ export function AuthScreen({ serverUrl, onServerUrlChange, onLogin, onBack }: Au
   }
 
   function saveServer() {
-    const normalized = api.normalizeServerUrl(serverInput);
-    setServerInput(normalized);
-    onServerUrlChange(normalized);
+    const checked = api.validateServerUrl(serverInput);
+    if (checked.error) {
+      setServerCheck({ ok: false, text: checked.error });
+      return;
+    }
+    setServerInput(checked.url);
+    onServerUrlChange(checked.url);
     setServerCheck(null);
     setInfo('Адрес сервера сохранён. Теперь можно входить.');
   }
 
   async function checkServer() {
-    const normalized = api.normalizeServerUrl(serverInput);
+    const checked = api.validateServerUrl(serverInput);
+    if (checked.error) {
+      setServerCheck({ ok: false, text: checked.error });
+      return;
+    }
     setChecking(true);
     setServerCheck(null);
     try {
-      await api.checkHealth(normalized);
+      await api.checkHealth(checked.url);
       setServerCheck({ ok: true, text: 'Сервер доступен — вход должен работать.' });
     } catch (e) {
       setServerCheck({ ok: false, text: errorText(e) });
@@ -267,10 +275,10 @@ export function AuthScreen({ serverUrl, onServerUrlChange, onLogin, onBack }: Au
                     <input
                       type="email"
                       inputMode="email"
-                      autoComplete="email"
                       placeholder="name@example.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
+                      autoComplete="off"
                       autoFocus
                       required
                     />
@@ -280,7 +288,7 @@ export function AuthScreen({ serverUrl, onServerUrlChange, onLogin, onBack }: Au
                   </button>
                   <p className="hint">
                     Мы отправим шестизначный код для подтверждения почты. Если аккаунта ещё нет, он создастся
-                    автоматически.
+                    автоматически. Почта нужна только для входа и не сохраняется на устройстве.
                   </p>
                 </form>
               )}
@@ -290,6 +298,13 @@ export function AuthScreen({ serverUrl, onServerUrlChange, onLogin, onBack }: Au
                   <p className="auth-sent">
                     Код отправлен на <b>{email}</b>. Он действует 10 минут.
                   </p>
+                  <div className="security-note">
+                    <Icon name="lock" size={16} />
+                    <span>
+                      <b>Никому не сообщайте код из письма.</b> Сотрудники «Матемашки» никогда не спрашивают код или
+                      пароль.
+                    </span>
+                  </div>
                   {devCode && (
                     <div className="dev-hint">
                       Сервер работает в режиме разработки, письма не отправляются. Код: <b>{devCode}</b>
@@ -343,7 +358,7 @@ export function AuthScreen({ serverUrl, onServerUrlChange, onLogin, onBack }: Au
                     <input
                       type="email"
                       inputMode="email"
-                      autoComplete="email"
+                      autoComplete="off"
                       placeholder="name@example.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
@@ -355,7 +370,7 @@ export function AuthScreen({ serverUrl, onServerUrlChange, onLogin, onBack }: Au
                     <span>Пароль</span>
                     <input
                       type="password"
-                      autoComplete="current-password"
+                      autoComplete="off"
                       placeholder="Твой пароль"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
@@ -367,7 +382,7 @@ export function AuthScreen({ serverUrl, onServerUrlChange, onLogin, onBack }: Au
                   </button>
                   <p className="hint">
                     Пароль задаётся в аккаунте после входа по коду. Если пароля ещё нет — войди по коду на почту, а
-                    затем придумай пароль в разделе «Аккаунт».
+                    затем придумай пароль в разделе «Аккаунт». Пароль не сохраняется на устройстве.
                   </p>
                 </form>
               )}
@@ -407,8 +422,9 @@ export function AuthScreen({ serverUrl, onServerUrlChange, onLogin, onBack }: Au
             </div>
           )}
           <p className="hint">
-            Локальный сервер для проверки: <code>http://localhost:8787</code>. На телефоне localhost указывает на сам
-            телефон — там нужен адрес компьютера в сети или размещённый сервер.
+            Адрес должен начинаться с <code>https://</code> — так код и пароль передаются в зашифрованном виде. HTTP
+            разрешён только для localhost, например <code>http://localhost:8787</code> для локального сервера на этом
+            же компьютере.
           </p>
         </aside>
       </div>
